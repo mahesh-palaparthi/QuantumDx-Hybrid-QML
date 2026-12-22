@@ -5,9 +5,23 @@ export default function ClarityDashboard({
   screeningHistory = [],
   user,
 }) {
+  const isSeeded = typeof latestScreening?.id === "string" && latestScreening.id.startsWith("scr-seed-");
+  const isLocalOnly = Boolean(latestScreening?._localOnly);
   const fullName = user?.fullName || user?.name || "";
   const userName = fullName ? fullName.split(" ")[0] : "Alex";
   const displayActor = fullName ? userName : "Guest";
+  const actorLabel = isSeeded
+    ? `${displayActor} (sample)`
+    : isLocalOnly
+    ? `${displayActor} (local only)`
+    : displayActor;
+  const latestSubtitle = !latestScreening
+    ? "No screenings recorded yet"
+    : isSeeded
+    ? "Sample seeded screening · Not a real patient record"
+    : isLocalOnly
+    ? "Saved locally only · Sign in to sync to your account"
+    : "Real-time clinical screening record from active session";
 
   const pathways = [
     {
@@ -201,7 +215,7 @@ export default function ClarityDashboard({
               Your latest screening
             </h3>
             <p style={{ fontSize: "12px", color: "var(--c-text-muted)", margin: 0 }}>
-              {latestScreening ? "Real-time clinical screening record from active session" : "No screenings recorded yet"}
+              {latestSubtitle}
             </p>
           </div>
           <button
@@ -245,7 +259,7 @@ export default function ClarityDashboard({
                   {diseaseDisplayName}
                 </div>
                 <div style={{ fontSize: "12px", color: "var(--c-text-muted)", marginTop: 2 }}>
-                  {dateFormatted} · {displayActor}
+                  {dateFormatted} · {actorLabel}
                 </div>
                 <span className={`clarity-badge-pill ${badgeClass}`} style={{ marginTop: 6 }}>
                   {badgeLabel}

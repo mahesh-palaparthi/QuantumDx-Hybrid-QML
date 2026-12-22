@@ -66,6 +66,12 @@ test("GET /api/auth/demo/:role logs in valid clinical demo accounts and rejects 
   const resUnknown = await request(app).get("/api/auth/demo/admin");
   assert.equal(resUnknown.status, 400);
   assert.equal(resUnknown.body.status, "error");
+
+  for (const protoRole of ["constructor", "__proto__", "toString"]) {
+    const resProto = await request(app).get(`/api/auth/demo/${protoRole}`);
+    assert.equal(resProto.status, 400);
+    assert.equal(resProto.body.status, "error");
+  }
 });
 
 test("Protected route GET /api/auth/me enforces HMAC token validation", async () => {

@@ -269,63 +269,141 @@ export default function App() {
     ? CHILD_MALNUTRITION_COHORTS
     : CANCER_COHORTS;
 
+  const getPendingScreenings = React.useCallback(() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem("quantumdx_pending_screenings") || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const savePendingScreenings = React.useCallback((items) => {
+    try {
+      if (!items.length) {
+        localStorage.removeItem("quantumdx_pending_screenings");
+      } else {
+        localStorage.setItem("quantumdx_pending_screenings", JSON.stringify(items.slice(0, 50)));
+      }
+    } catch (e) {
+      console.warn("Pending screenings storage notice:", e);
+    }
+  }, []);
+
+  const handleSessionExpired = React.useCallback((message) => {
+    try {
+      localStorage.removeItem("quantumdx_token");
+      localStorage.removeItem("quantumdx_user");
+    } catch (e) {
+      console.warn("Could not clear expired session:", e);
+    }
+    setAuthToken("");
+    setCurrentUser(null);
+    setError(message || "Your session expired. Please sign in again to sync your account records.");
+    setIsAuthModalOpen(true);
+  }, []);
+
   const fetchScreeningHistory = React.useCallback(async () => {
     try {
       const isExplicitlyCleared = localStorage.getItem("quantumdx_history_cleared") === "true";
       const headers = authToken ? { Authorization: `Bearer ${authToken}` } : {};
       const res = await fetch(`${API_BASE_URL}/api/auth/screenings`, { headers });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.screenings && Array.isArray(data.screenings)) {
-          if (data.screenings.length === 0) {
-            setScreeningHistory([]);
-            try {
-              localStorage.removeItem("quantumdx_screenings");
-            } catch (storageErr) {
-              console.debug("Clean cache notice:", storageErr);
-            }
-            return;
+      if (res.status === 401) {
+        handleSessionExpired("Your session expired. Local records were kept—sign in again to sync.");
+        return;
+      }
+      if (!res.ok) {
+        console.warn("Could not load screening history: HTTP", res.status);
+        return;
+      }
+      const data = await res.json();
+      if (data.screenings && Array.isArray(data.screenings)) {
+        const activeOwnerId = currentUser?.id || null;
+        const pendingForOwner = getPendingScreenings().filter(
+          (p) => (p.ownerUserId || null) === activeOwnerId
+        );
+        const serverIds = new Set(data.screenings.map((s) => s.id || s._id));
+        const unsynced = pendingForOwner.filter((p) => !serverIds.has(p.id));
+        const merged = isExplicitlyCleared && unsynced.length === 0
+          ? []
+          : [...unsynced, ...data.screenings];
+        setScreeningHistory(merged);
+        try {
+          if (merged.length === 0) {
+            localStorage.removeItem("quantumdx_screenings");
+          } else {
+            localStorage.setItem("quantumdx_screenings", JSON.stringify(merged.slice(0, 50)));
           }
-          if (isExplicitlyCleared) {
-            setScreeningHistory([]);
-            return;
-          }
-          setScreeningHistory(data.screenings);
-          try {
-            localStorage.setItem("quantumdx_screenings", JSON.stringify(data.screenings.slice(0, 50)));
-          } catch (storageErr) {
-            console.debug("Screening cache write notice:", storageErr);
-          }
+        } catch (storageErr) {
+          console.debug("Screening cache write notice:", storageErr);
         }
       }
     } catch (err) {
       console.warn("Could not load screening history:", err);
     }
-  }, [authToken]);
+  }, [authToken, currentUser, getPendingScreenings, handleSessionExpired]);
 
   // Sync latest screenings from backend on mount or auth change
   useEffect(() => {
     fetchScreeningHistory();
   }, [fetchScreeningHistory]);
 
-  const handleClearHistory = async () => {
-    if (!window.confirm("Are you sure you want to delete all saved screening records? This cannot be undone.")) return;
+  const handleClearHistory = async ({ skipConfirm = false } = {}) => {
+    if (!skipConfirm && !window.confirm("Are you sure you want to delete all saved screening records? This cannot be undone.")) {
+      return false;
+    }
     try {
-      localStorage.removeItem("quantumdx_screenings");
-      localStorage.setItem("quantumdx_history_cleared", "true");
-      setScreeningHistory([]);
       const headers = authToken ? { Authorization: `Bearer ${authToken}` } : {};
-      await fetch(`${API_BASE_URL}/api/auth/screenings`, {
+      const res = await fetch(`${API_BASE_URL}/api/auth/screenings`, {
         method: "DELETE",
         headers,
       });
+      if (res.status === 401) {
+        handleSessionExpired("Your session expired. Please sign in again to clear your account history.");
+        return false;
+      }
+      if (!res.ok) {
+        setError("Could not clear screening history on the server. Your records were kept.");
+        return false;
+      }
+      const activeOwnerId = currentUser?.id || null;
+      savePendingScreenings(getPendingScreenings().filter((p) => (p.ownerUserId || null) !== activeOwnerId));
+      localStorage.removeItem("quantumdx_screenings");
+      localStorage.setItem("quantumdx_history_cleared", "true");
+      setScreeningHistory([]);
+      return true;
     } catch (err) {
       console.warn("Could not clear screening history:", err);
+      setError("Network error clearing screening history. Your records were kept.");
+      return false;
     }
   };
 
   const handleDeleteSingleRecord = async (recordId) => {
     try {
+      const pending = getPendingScreenings();
+      const targetLocal = screeningHistory.find((r) => (r.id || r._id) === recordId);
+      const isOnlyLocal = Boolean(targetLocal?._localOnly || pending.some((p) => p.id === recordId));
+
+      if (!isOnlyLocal) {
+        const headers = authToken ? { Authorization: `Bearer ${authToken}` } : {};
+        const res = await fetch(`${API_BASE_URL}/api/auth/screenings/${recordId}`, {
+          method: "DELETE",
+          headers,
+        });
+        if (res.status === 401) {
+          handleSessionExpired("Your session expired. Please sign in again to delete this record.");
+          return false;
+        }
+        if (!res.ok && res.status !== 404) {
+          setError("Could not delete screening record on the server. The record was kept.");
+          return false;
+        }
+      }
+
+      if (pending.some((p) => p.id === recordId)) {
+        savePendingScreenings(pending.filter((p) => p.id !== recordId));
+      }
       setScreeningHistory((prev) => {
         const updated = prev.filter((r) => (r.id || r._id) !== recordId);
         try {
@@ -335,18 +413,15 @@ export default function App() {
         }
         return updated;
       });
-
-      const headers = authToken ? { Authorization: `Bearer ${authToken}` } : {};
-      await fetch(`${API_BASE_URL}/api/auth/screenings/${recordId}`, {
-        method: "DELETE",
-        headers,
-      });
+      return true;
     } catch (err) {
       console.warn("Could not delete screening record:", err);
+      setError("Network error deleting screening record. The record was kept.");
+      return false;
     }
   };
 
-  const handleLoginSuccess = (user, token) => {
+  const handleLoginSuccess = async (user, token) => {
     if (user) {
       try {
         localStorage.setItem("quantumdx_user", JSON.stringify(user));
@@ -361,6 +436,45 @@ export default function App() {
         console.warn("Could not save token to localStorage", e);
       }
     }
+    // Replay any pending local-only saves belonging to the signed-in account before fetching history
+    if (user?.id && token) {
+      const allPending = getPendingScreenings();
+      const remaining = [];
+      let syncedCount = 0;
+      for (const item of allPending) {
+        if ((item.ownerUserId || null) !== user.id) {
+          remaining.push(item);
+          continue;
+        }
+        try {
+          const { _localOnly, ownerUserId, ...payload } = item;
+          void _localOnly;
+          void ownerUserId;
+          const res = await fetch(`${API_BASE_URL}/api/auth/screenings`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify(payload),
+          });
+          if (res.ok) {
+            syncedCount++;
+          } else {
+            remaining.push(item);
+          }
+        } catch {
+          remaining.push(item);
+        }
+      }
+      if (allPending.length !== remaining.length) {
+        savePendingScreenings(remaining);
+      }
+      if (syncedCount > 0) {
+        setSaveBanner(`Synced ${syncedCount} pending screening${syncedCount === 1 ? "" : "s"} to your account.`);
+      }
+    }
+    setError("");
     setCurrentUser(user);
     setAuthToken(token || "");
   };
@@ -691,6 +805,23 @@ export default function App() {
       }
 
       // 3. Persist to backend database asynchronously
+      const markRecordLocalOnly = (reason) => {
+        const localRecord = { ...patientRecord, _localOnly: true, ownerUserId: currentUser?.id || null };
+        setScreeningHistory((prev) =>
+          prev.map((p) => (p.id === patientRecord.id ? localRecord : p))
+        );
+        try {
+          const stored = JSON.parse(localStorage.getItem("quantumdx_screenings") || "[]");
+          const nextStored = [localRecord, ...stored.filter((p) => p.id !== patientRecord.id)].slice(0, 50);
+          localStorage.setItem("quantumdx_screenings", JSON.stringify(nextStored));
+        } catch (lsErr) {
+          console.warn("Could not update localStorage:", lsErr);
+        }
+        const pending = getPendingScreenings();
+        savePendingScreenings([localRecord, ...pending.filter((p) => p.id !== patientRecord.id)]);
+        setSaveBanner(reason);
+      };
+
       try {
         const headers = { "Content-Type": "application/json" };
         if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
@@ -701,9 +832,15 @@ export default function App() {
         });
         if (saveRes.ok) {
           setSaveBanner("✅ Screening saved to QuantumDx Database.");
+        } else if (saveRes.status === 401) {
+          markRecordLocalOnly("⚠️ Session expired — saved locally only. Sign in to sync to your account.");
+          handleSessionExpired("Your session expired while saving. This screening is kept locally—sign in again to sync it.");
+        } else {
+          markRecordLocalOnly("⚠️ Saved locally only — server could not save this screening right now.");
         }
       } catch (saveErr) {
         console.warn("Could not save screening record to backend:", saveErr);
+        markRecordLocalOnly("⚠️ Saved locally only — server unavailable right now.");
       }
 
       return true;
@@ -1038,6 +1175,62 @@ export default function App() {
         />
 
           <main className="clarity-main-body">
+            {saveBanner && (
+              <div
+                role="status"
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 12,
+                  margin: "0 0 14px",
+                  padding: "10px 14px",
+                  borderRadius: "8px",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  background: saveBanner.includes("⚠️") ? "#fffbeb" : "#ecfdf5",
+                  color: saveBanner.includes("⚠️") ? "#92400e" : "#065f46",
+                  border: `1px solid ${saveBanner.includes("⚠️") ? "#fcd34d" : "#a7f3d0"}`,
+                }}
+              >
+                <span>{saveBanner}</span>
+                <button
+                  type="button"
+                  onClick={() => setSaveBanner("")}
+                  style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", fontWeight: 700 }}
+                >
+                  ✕
+                </button>
+              </div>
+            )}
+            {error && !(clarityTab === "studio" && clarityStudioStep === "form") && (
+              <div
+                role="alert"
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 12,
+                  margin: "0 0 14px",
+                  padding: "10px 14px",
+                  borderRadius: "8px",
+                  fontSize: "13px",
+                  fontWeight: 600,
+                  background: "#fef2f2",
+                  color: "#991b1b",
+                  border: "1px solid #fecaca",
+                }}
+              >
+                <span>{error}</span>
+                <button
+                  type="button"
+                  onClick={() => setError("")}
+                  style={{ background: "none", border: "none", color: "inherit", cursor: "pointer", fontWeight: 700 }}
+                >
+                  ✕
+                </button>
+              </div>
+            )}
             {clarityTab === "dashboard" && (
               <ClarityDashboard
                 onSelectScreening={(diseaseKey) => {

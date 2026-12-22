@@ -141,13 +141,13 @@ function resolveOptionalUserId(req, res) {
 // 4. DEMO QUICK LOGIN (1-Click for Viva Evaluation)
 router.get("/demo/:role", (req, res) => {
   const role = req.params.role.toLowerCase();
-  const email = DEMO_ROLE_EMAILS[role];
-  if (!email) {
+  if (!Object.hasOwn(DEMO_ROLE_EMAILS, role)) {
     return res.status(400).json({
       status: "error",
       message: `Invalid demo role '${role}'. Allowed roles: ${Object.keys(DEMO_ROLE_EMAILS).join(", ")}.`,
     });
   }
+  const email = DEMO_ROLE_EMAILS[role];
 
   const user = db.findUserByEmail(email);
   if (!user) {

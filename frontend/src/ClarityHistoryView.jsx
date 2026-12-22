@@ -68,6 +68,14 @@ export default function ClarityHistoryView({
 
           const recordId = item.id || item._id || item.patientId || `live-${idx}`;
 
+          const baseSubject = item.patientName || "Alex Morgan · Patient";
+          const isSeeded = typeof recordId === "string" && recordId.startsWith("scr-seed-");
+          const subject = item._localOnly
+            ? `${baseSubject} (local only)`
+            : isSeeded
+            ? `${baseSubject} (sample)`
+            : baseSubject;
+
           return {
             id: recordId,
             diseaseKey,
@@ -79,7 +87,7 @@ export default function ClarityHistoryView({
               ? "Pediatric Malnutrition"
               : "Diabetes",
             icon,
-            subject: item.patientName || "Alex Morgan · Patient",
+            subject,
             dateFormatted: dateStr,
             timeFormatted: timeStr,
             classicalPct: cPct,
@@ -130,8 +138,13 @@ export default function ClarityHistoryView({
     setDateFilter("oct_2026");
   };
 
-  const handleDelete = (item) => {
+  const handleDelete = async (item) => {
     if (!window.confirm(`Delete screening record for "${item.diseaseName}" (${item.dateFormatted})?`)) return;
+    if (onDeleteRecord) {
+      const recordId = item.rawRecord?.id || item.id;
+      const ok = await onDeleteRecord(recordId);
+      if (ok === false) return;
+    }
     setDeletedIds((prev) => {
       const next = new Set([...prev, item.id]);
       try {
@@ -141,14 +154,14 @@ export default function ClarityHistoryView({
       }
       return next;
     });
-    if (onDeleteRecord) {
-      const recordId = item.rawRecord?.id || item.id;
-      onDeleteRecord(recordId);
-    }
   };
 
-  const handleClearAll = () => {
+  const handleClearAll = async () => {
     if (!window.confirm("Are you sure you want to delete all screening records? This cannot be undone.")) return;
+    if (onClearHistory) {
+      const ok = await onClearHistory({ skipConfirm: true });
+      if (ok === false) return;
+    }
     try {
       localStorage.setItem("quantumdx_history_cleared", "true");
       localStorage.removeItem("quantumdx_screenings");
@@ -157,9 +170,6 @@ export default function ClarityHistoryView({
       console.warn("Storage write error:", e);
     }
     setDeletedIds(new Set());
-    if (onClearHistory) {
-      onClearHistory();
-    }
   };
 
   return (

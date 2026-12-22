@@ -341,7 +341,9 @@ export default function QuantumCircuitExplorer({
               4-Qubit QSVM <span className="qdx-gradient-text">ZZ Feature Map Explorer</span>
             </h2>
             <p className="qdx-circuit-sub">
-              Actual quantum Hilbert-space state-preparation ansatz: U_Φ(x) = [ U_Φ(x) · H^(⊗4) ]². Gates are dynamically parameterized by the currently loaded patient row.
+              {activeDisease === "child_malnutrition"
+                ? "Illustrative 4-qubit ZZ-Feature Map visualization parameterized by the 4 core anthropometric inputs (Age, Weight, Height, MUAC). Note: the FastAPI QNN engine derives features from 6 inputs, applies standardization and PCA, and runs AngleEmbedding(Y) with StronglyEntanglingLayers."
+                : "Illustrative quantum Hilbert-space state-preparation ansatz: U_Φ(x) = [ U_Φ(x) · H^(⊗4) ]². Gates are dynamically parameterized by the currently loaded form features."}
             </p>
           </div>
         </div>
