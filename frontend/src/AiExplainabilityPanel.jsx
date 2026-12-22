@@ -1609,7 +1609,7 @@ export default function AiExplainabilityPanel({
             <h5 className="disclaimer-title">Mathematical Feature Attribution Methodology (SaMD Compliance)</h5>
           </div>
           <p>
-            <strong>Evaluator Scientific Disclaimer:</strong> Feature attribution percentages reflect mathematical sensitivity, permutation gradients, and multi-qubit Pauli-Z expectation derivatives across the {dimensionCount}-dimensional feature space and 4-qubit Hilbert space. They represent algorithmic feature sensitivity analysis rather than autonomous causal certainty.
+            <strong>Evaluator Scientific Disclaimer:</strong> Feature attribution bars in this live web panel are rule-based clinical sensitivity heuristics derived from the patient&apos;s {dimensionCount}-dimensional input values for instant response—not live SHAP or Pauli-Z gradients computed per request. Exact offline model attributions (<code>shap.KernelExplainer</code> for classical models and Gaussian <code>perturbation_attribution</code> for quantum models) are computed in <code>qmldd/explain.py</code> and stored in <code>results/*.json</code>.
           </p>
         </div>
       </div>

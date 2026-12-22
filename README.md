@@ -5,10 +5,10 @@
 
 [![Live Website](https://img.shields.io/badge/Live%20Demo-quantumdx.onrender.com-0D7C7A?style=for-the-badge&logo=render)](https://quantumdx.onrender.com)
 [![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github)](https://github.com/mahesh-palaparthi/QuantumDx-Hybrid-QML)
-[![React](https://img.shields.io/badge/Frontend-React%2018%20%2B%20Vite-61dafb?logo=react)](https://react.dev/)
+[![React](https://img.shields.io/badge/Frontend-React%2019%20%2B%20Vite%208-61dafb?logo=react)](https://react.dev/)
 [![FastAPI](https://img.shields.io/badge/ML%20Engine-FastAPI-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
-[![Node.js](https://img.shields.io/badge/Gateway-Node.js%20Express-339933?logo=node.js)](https://nodejs.org/)
-[![PennyLane](https://img.shields.io/badge/Quantum%20Backend-PennyLane%20%2B%20Qiskit-ffd21e?logo=pennylane)](https://pennylane.ai/)
+[![Node.js](https://img.shields.io/badge/Gateway-Node.js%20Express%205-339933?logo=node.js)](https://nodejs.org/)
+[![PennyLane](https://img.shields.io/badge/Quantum%20Backend-PennyLane%20default.qubit-ffd21e?logo=pennylane)](https://pennylane.ai/)
 [![scikit-learn](https://img.shields.io/badge/Classical%20ML-scikit--learn-f7931e?logo=scikit-learn)](https://scikit-learn.org/)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
@@ -50,42 +50,50 @@
 
 ### 5. 🔐 Zero-Cloud Dependency PBKDF2 Clinical Authentication
 - Standalone authentication with role-based clinical accounts.
-- Cryptographic PBKDF2 password hashing (SHA-512, 1000 iterations, random salt) with persistent database session management.
+- Cryptographic PBKDF2-SHA512 password hashing (100,000 iterations, random salt, `timingSafeEqual`) with HMAC-SHA256 signed session tokens (7-day expiry).
 
 ---
 
 ## 🏛️ System Architecture
 
 ```
-[React 18 Frontend (Vite)]
+[React 19 Frontend (Vite 8)]
       │
       ├── 1. Verified Clinical Cohort Picker: Authentic dataset cases
       │
-      ├── 2. Node.js Gateway Server: Authentication, Session DB & Microservice Proxy
+      ├── 2. Node.js Express 5 Gateway: PBKDF2/HMAC Auth, Cache & Fallback (inference.js)
       │      │
       │      └── 3. Python FastAPI Engine:
-      │             ├── Classical ML: Tuned SVM, Deep MLP, Logistic Regression
-      │             └── PennyLane / Qiskit Quantum Simulator:
-      │                 ├── QSVM (ZZ Feature Map Kernel)
-      │                 └── 4-Qubit Variational Quantum Classifier (QVQC) / QNN
+      │             ├── Classical ML: Logistic Regression, Calibrated RBF SVM, Random Forest, MLP
+      │             └── PennyLane default.qubit Simulator:
+      │                 ├── VQC (BasicEntanglerLayers) & QNN (StronglyEntanglingLayers) — serving
+      │                 ├── QSVM (ZZ Feature Map Kernel) — benchmarking
+      │                 └── QAOA (8-qubit QUBO) — Heart Disease feature selection
       │
       ├── 4. Dual Consensus Matrix & Quantum Disagreement Safety Gating
       │
       ├── 5. Tri-State Clinical Consensus Verdict (Positive / Negative / Inconclusive)
       │
-      └── 6. Interactive 4-Qubit QSVM Circuit Explorer & Dynamic XAI Visualizer
+      └── 6. Illustrative ZZ-Feature Map Explorer & Rule-Based Clinical XAI Panel
+             (Offline SHAP & Gaussian perturbation computed in qmldd/explain.py)
 ```
 
 ---
 
-## 🔬 Benchmark Performance & Validation
+## 🔬 Verified Benchmark Performance (`results/*.json`)
 
-| Condition / Dataset | Classical Model | Classical Acc | Classical Sens | Quantum Model | Quantum Acc | Quantum ROC-AUC |
+All models within each dataset were evaluated on identical **4-dimensional features** (`random_state=42`) using PennyLane's `default.qubit` simulator:
+
+| Condition / Dataset | Classical Best (4D) | Classical Acc | Classical Sens | Quantum Model (4 Qubits) | Quantum Acc | Quantum ROC-AUC |
 |---|---|---|---|---|---|---|
-| **Early Stage Diabetes** (*Sylhet*) | Tuned SVM (RBF) | **94.00%** | **98.57%** | QNN (4 Qubits) | **81.30%** | **91.43%** |
-| **Pediatric Malnutrition** (*WHO/UNICEF*) | Random Forest | **92.50%** | **95.20%** | Q-Classifier (4 Qubits) | **83.10%** | **89.70%** |
-| **Heart Disease** (*Statlog Cleveland*) | Logistic Regression | **88.24%** | **89.50%** | QVQC (4 Qubits) | **82.35%** | **88.60%** |
-| **Breast Cancer** (*UCI Diagnostic*) | Deep MLP | **98.24%** | **98.50%** | QSVM (4 Qubits) | **94.74%** | **97.40%** |
+| **Breast Cancer** (*UCI WDBC, 569*) | Logistic Regression | **98.60%** | **96.23%** | QSVM (`n_train=100`) / VQC (serving) | **93.71%** / 63.64% | **0.9964** / 0.7138 |
+| **Heart Disease** (*Statlog, 270 — PCA*) | Logistic Regression / SVM | **88.24%** | **90.00%** | QSVM (`n_train=100`) / VQC (serving) | **82.35%** / 69.12% | **0.9009** / 0.8018 |
+| **Heart Disease** (*Statlog, 270 — QAOA 8Q*) | Logistic Regression / MLP | **88.24%** | **93.33%** | QSVM (`n_train=100`) / VQC (serving) | **83.82%** / 66.18% | **0.8860** / 0.7377 |
+| **Pima Diabetes** (*OpenML, 768*) | Calibrated SVM | 71.88% | 46.27% | **QSVM** (`n_train=100`) / VQC | **72.92%** / 57.29% | 0.7350 / 0.6103 |
+| **Early Stage Diabetes** (*Sylhet, 251 unique*) | Calibrated SVM | **80.39%** | **80.00%** | QNN (29p) / QSVM / VQC | **76.47%** / 74.51% / 62.75% | **0.9143** / 0.8625 / 0.7286 |
+| **Child Malnutrition** (*WHO/UNICEF, 1,658*) | *Pending re-run* | *Not verified* | *Not verified* | *Pending re-run* | *Not verified* | *Not verified* |
+
+> *Honesty notes:* Real quantum hardware (IBM QPU) execution is prepared optionally in `ibm_quantum_runner.py` (OpenQASM 3.0 export) but is not run by default; no QPU results are logged in this repo. When `quantumdx-engine` is asleep on Render free tier, `backend/inference.js` provides a fast classical approximation fallback. `results/child_malnutrition.json` is pending re-verification via `qmldd/pipeline.py`.
 
 ---
 

@@ -34,7 +34,7 @@ export default function ClarityAboutView({ onGoToScreening }) {
           <div className="clarity-hero-tag">ABOUT QUANTUMDX · PROJECT ARCHITECTURE</div>
           <h3 className="clarity-hero-title">Bridging Hilbert Space and Clinical Practice.</h3>
           <p className="clarity-hero-desc">
-            Early disease detection often suffers from subtle, high-dimensional non-linear interactions between clinical biomarkers that classical algorithms alone can miss or overfit. QuantumDx combines established Classical ML baselines with Parameterized Quantum Circuits (QNN, QSVM, VQC) running on Qiskit Aer simulators to create an explainable, dual-perspective diagnostic safety net.
+            Early disease detection often suffers from subtle, high-dimensional non-linear interactions between clinical biomarkers that classical algorithms alone can miss or overfit. QuantumDx combines established Classical ML baselines with Parameterized Quantum Circuits (QNN, QSVM, VQC) running on PennyLane&apos;s default.qubit statevector simulator to create an explainable, dual-perspective decision-support prototype.
           </p>
           <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: 14 }}>
             <span className="clarity-tag-pill" style={{ background: "rgba(255,255,255,0.18)", color: "#FFFFFF", fontWeight: 700 }}>
@@ -280,11 +280,11 @@ export default function ClarityAboutView({ onGoToScreening }) {
             ⚡ Quantum & Classical Computational Stack
           </h4>
           <ul style={{ paddingLeft: 18, margin: 0, fontSize: "13px", color: "var(--c-text-secondary)", lineHeight: 1.8 }}>
-            <li><strong>Quantum Simulators:</strong> Qiskit Aer Statevector &amp; PennyLane autograd backend.</li>
-            <li><strong>Quantum Circuits:</strong> 4-Qubit parameterised variational ansatz with angle-encoding and ZZFeatureMap.</li>
-            <li><strong>Classical Engine:</strong> Scikit-Learn SVM, Calibrated LightGBM, and PyTorch Deep MLP.</li>
-            <li><strong>API Layer:</strong> FastAPI async non-blocking prediction endpoints with LRU feature caching.</li>
-            <li><strong>Explainability (XAI):</strong> Permutation feature importance and protective factor attributions.</li>
+            <li><strong>Quantum Simulator:</strong> PennyLane <code>default.qubit</code> statevector simulator (with optional OpenQASM 3.0 export script in <code>ibm_quantum_runner.py</code>).</li>
+            <li><strong>Quantum Circuits:</strong> 4-qubit VQC (BasicEntanglerLayers), QNN (StronglyEntanglingLayers), QSVM (ZZ-Feature Map), and 8-qubit QAOA feature selection.</li>
+            <li><strong>Classical Engine:</strong> Scikit-Learn Logistic Regression, Calibrated RBF SVM, Random Forest, and MLPClassifier.</li>
+            <li><strong>API Layer:</strong> Node.js Express 5 gateway with in-memory prediction caching and Python FastAPI inference engine.</li>
+            <li><strong>Explainability (XAI):</strong> Offline SHAP KernelExplainer &amp; Gaussian perturbation in <code>qmldd/explain.py</code>; fast rule-based clinical attributions in the live UI.</li>
           </ul>
         </div>
 

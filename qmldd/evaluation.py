@@ -25,6 +25,7 @@ class EvalResult:
     training_time_seconds: float
     inference_time_seconds: float
     metadata: dict = field(default_factory=dict)
+    confusion_matrix: dict[str, int] | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -38,6 +39,7 @@ class EvalResult:
             "roc_auc": self.roc_auc,
             "training_time_seconds": self.training_time_seconds,
             "inference_time_seconds": self.inference_time_seconds,
+            "confusion_matrix": self.confusion_matrix,
             "metadata": self.metadata,
         }
 
@@ -80,5 +82,6 @@ def evaluate_model(model, X_train, y_train, X_test, y_test) -> EvalResult:
         roc_auc=roc_auc,
         training_time_seconds=float(training_time),
         inference_time_seconds=float(inference_time),
+        confusion_matrix={"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
         metadata=model.metadata(),
     )
