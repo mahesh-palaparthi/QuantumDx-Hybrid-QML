@@ -124,7 +124,7 @@ const DEMO_ROLE_EMAILS = {
 // but reject malformed, unsigned, forged, or expired Bearer tokens with 401.
 function resolveOptionalUserId(req, res) {
   const authHeader = req.headers.authorization;
-  if (!authHeader) return { ok: true, userId: null };
+  if (authHeader === undefined) return { ok: true, userId: null };
   if (!authHeader.startsWith("Bearer ")) {
     res.status(401).json({ status: "error", message: "Invalid authorization header format" });
     return { ok: false, userId: null };

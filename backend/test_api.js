@@ -131,6 +131,12 @@ test("Screenings history API allows saving and querying records", async () => {
   const deleteNotFound = await request(app).delete(`/api/auth/screenings/${savedId}`);
   assert.equal(deleteNotFound.status, 404);
 
+  // Empty Authorization header must return 401 rather than granting guest access
+  const resEmptyAuth = await request(app)
+    .get("/api/auth/screenings")
+    .set("Authorization", "");
+  assert.equal(resEmptyAuth.status, 401);
+
   // Invalid Bearer token on screenings must return 401 rather than downgrading to anonymous
   const resBadBearer = await request(app)
     .get("/api/auth/screenings")
