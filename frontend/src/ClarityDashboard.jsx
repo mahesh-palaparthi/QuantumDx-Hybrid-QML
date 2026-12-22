@@ -5,6 +5,10 @@ export default function ClarityDashboard({
   screeningHistory = [],
   user,
 }) {
+  const latestScreening = Array.isArray(screeningHistory) && screeningHistory.length > 0
+    ? screeningHistory[0]
+    : null;
+
   const isSeeded = typeof latestScreening?.id === "string" && latestScreening.id.startsWith("scr-seed-");
   const isLocalOnly = Boolean(latestScreening?._localOnly);
   const fullName = user?.fullName || user?.name || "";
@@ -53,10 +57,6 @@ export default function ClarityDashboard({
       meta: "About 4 minutes · Adults",
     },
   ];
-
-  const latestScreening = Array.isArray(screeningHistory) && screeningHistory.length > 0
-    ? screeningHistory[0]
-    : null;
 
   // Resolve disease details accurately from any field format
   const rawDisease = String(
