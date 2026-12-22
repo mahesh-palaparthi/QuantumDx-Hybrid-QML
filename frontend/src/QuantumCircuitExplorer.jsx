@@ -14,6 +14,7 @@ export default function QuantumCircuitExplorer({
   diabetesData = null,
   heartData = null,
   cancerFeatures = null,
+  malnutritionData = null,
   activePatientRow = null,
 }) {
   const [selectedGate, setSelectedGate] = useState(null);
@@ -48,6 +49,22 @@ export default function QuantumCircuitExplorer({
       const bpNorm = Math.min(Math.PI, ((Number(heartData.resting_blood_pressure) || 120) / 200) * Math.PI);
       const oldpeakNorm = Math.min(Math.PI, ((Number(heartData.oldpeak) || 1.0) / 4.0) * Math.PI);
       raw = [ageNorm, cpNorm, bpNorm, oldpeakNorm];
+    } else if (activeDisease === "child_malnutrition" && malnutritionData) {
+      const ageMonths = Number(malnutritionData.age_months) || 18;
+      const weightKg = Number(malnutritionData.weight_kg) || 10.0;
+      const heightCm = Number(malnutritionData.height_cm) || 80.0;
+      const muacMm = Number(malnutritionData.muac_mm) || 135.0;
+      names = [
+        `Age (${ageMonths}mo)`,
+        `Weight (${weightKg.toFixed(1)} kg)`,
+        `Height (${heightCm.toFixed(1)} cm)`,
+        `MUAC (${muacMm.toFixed(0)} mm)`,
+      ];
+      const ageNorm = Math.min(Math.PI, (ageMonths / 60) * Math.PI);
+      const wtNorm = Math.min(Math.PI, (weightKg / 25) * Math.PI);
+      const htNorm = Math.min(Math.PI, (heightCm / 120) * Math.PI);
+      const muacNorm = Math.min(Math.PI, (muacMm / 180) * Math.PI);
+      raw = [ageNorm, wtNorm, htNorm, muacNorm];
     } else if (activeDisease === "breast_cancer" && cancerFeatures) {
       names = [
         `Mean Radius (${Number(cancerFeatures[0] || 15).toFixed(1)})`,
@@ -67,7 +84,7 @@ export default function QuantumCircuitExplorer({
       name: names[idx],
       val: Math.max(0.05, Math.min(Math.PI, val)),
     }));
-  }, [activeDisease, diabetesData, heartData, cancerFeatures]);
+  }, [activeDisease, diabetesData, heartData, cancerFeatures, malnutritionData]);
 
   // 2. Compute the exact ZZ Feature Map parameters
   const circuitParams = useMemo(() => {

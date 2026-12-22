@@ -25,6 +25,8 @@ services:
         value: https://quantumdx-engine.onrender.com
       - key: VITE_STREAMLIT_URL
         value: https://quantumdx-dashboard.onrender.com
+      - key: SESSION_SECRET
+        generateValue: true
 
   # 3. Streamlit Interactive Benchmark Dashboard
   - type: web

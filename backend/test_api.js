@@ -56,12 +56,16 @@ test("POST /api/auth/login validates credentials correctly", async () => {
   assert.equal(resValid.body.user.passwordHash, undefined); // Sensitive hash must not leak
 });
 
-test("GET /api/auth/demo/:role logs in valid clinical demo accounts", async () => {
+test("GET /api/auth/demo/:role logs in valid clinical demo accounts and rejects unknown roles", async () => {
   const res = await request(app).get("/api/auth/demo/doctor");
   assert.equal(res.status, 200);
   assert.equal(res.body.status, "success");
   assert.equal(res.body.user.role, "doctor");
   assert.ok(res.body.token);
+
+  const resUnknown = await request(app).get("/api/auth/demo/admin");
+  assert.equal(resUnknown.status, 400);
+  assert.equal(resUnknown.body.status, "error");
 });
 
 test("Protected route GET /api/auth/me enforces HMAC token validation", async () => {
@@ -69,13 +73,20 @@ test("Protected route GET /api/auth/me enforces HMAC token validation", async ()
   const resNoAuth = await request(app).get("/api/auth/me");
   assert.equal(resNoAuth.status, 401);
 
-  // 2. Forged / invalid token
+  // 2. Forged / invalid signed token
   const resForged = await request(app)
     .get("/api/auth/me")
     .set("Authorization", "Bearer invalid.tampered.token");
   assert.equal(resForged.status, 401);
 
-  // 3. Valid authenticated doctor session
+  // 3. Unsigned plain base64url token must be rejected
+  const unsignedToken = Buffer.from(JSON.stringify({ userId: "usr-doctor-1", role: "doctor" })).toString("base64url");
+  const resUnsigned = await request(app)
+    .get("/api/auth/me")
+    .set("Authorization", `Bearer ${unsignedToken}`);
+  assert.equal(resUnsigned.status, 401);
+
+  // 4. Valid authenticated doctor session
   const loginRes = await request(app).get("/api/auth/demo/doctor");
   const token = loginRes.body.token;
 
@@ -119,6 +130,31 @@ test("Screenings history API allows saving and querying records", async () => {
   // Verify deletion: querying deleted record should not return it or 404 on re-delete
   const deleteNotFound = await request(app).delete(`/api/auth/screenings/${savedId}`);
   assert.equal(deleteNotFound.status, 404);
+
+  // Invalid Bearer token on screenings must return 401 rather than downgrading to anonymous
+  const resBadBearer = await request(app)
+    .get("/api/auth/screenings")
+    .set("Authorization", "Bearer forged.token");
+  assert.equal(resBadBearer.status, 401);
+
+  // Ownership isolation: anonymous caller cannot delete an authenticated user's record
+  const doctorLogin = await request(app).get("/api/auth/demo/doctor");
+  const doctorToken = doctorLogin.body.token;
+  const docSaveRes = await request(app)
+    .post("/api/auth/screenings")
+    .set("Authorization", `Bearer ${doctorToken}`)
+    .send(recordPayload);
+  assert.equal(docSaveRes.status, 201);
+  const docRecordId = docSaveRes.body.record.id;
+
+  const anonDelete = await request(app).delete(`/api/auth/screenings/${docRecordId}`);
+  assert.equal(anonDelete.status, 404);
+
+  // Cleanup authenticated user's synthetic test record
+  const docDelete = await request(app)
+    .delete(`/api/auth/screenings/${docRecordId}`)
+    .set("Authorization", `Bearer ${doctorToken}`);
+  assert.equal(docDelete.status, 200);
 });
 
 test("Prediction route contracts: /api/dual-predict returns valid classical and quantum results", async () => {

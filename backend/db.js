@@ -7,7 +7,11 @@ const DB_FILE = path.join(__dirname, "data", "quantumdx_db.json");
 // Robust PBKDF2 Password Hashing (FIPS-compliant, zero external dependencies)
 const PBKDF2_ROUNDS = 100000;
 const LEGACY_ROUNDS = 1000;
-const TOKEN_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET || "quantumdx-clinical-sec-key-2026-v1";
+const CONFIGURED_SECRET = process.env.JWT_SECRET || process.env.SESSION_SECRET;
+if (!CONFIGURED_SECRET && process.env.NODE_ENV === "production") {
+  console.warn("[QuantumDx] WARNING: JWT_SECRET/SESSION_SECRET is not set. Using an ephemeral runtime secret; sessions will reset on restart.");
+}
+const TOKEN_SECRET = CONFIGURED_SECRET || crypto.randomBytes(32).toString("hex");
 const TOKEN_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 function hashPassword(password, rounds = PBKDF2_ROUNDS) {
@@ -67,22 +71,21 @@ function generateToken(user) {
 function verifyToken(token) {
   if (!token || typeof token !== "string") return null;
   try {
-    if (token.includes(".")) {
-      const [payloadB64, signature] = token.split(".");
-      const expectedSig = signData(payloadB64);
-      const sigBuf = Buffer.from(signature);
-      const expBuf = Buffer.from(expectedSig);
-      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-        return null;
-      }
-      const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
-      if (payload.exp && Date.now() > payload.exp) {
-        return null;
-      }
-      return payload;
+    const parts = token.split(".");
+    if (parts.length !== 2) return null;
+    const [payloadB64, signature] = parts;
+    if (!payloadB64 || !signature) return null;
+    const expectedSig = signData(payloadB64);
+    const sigBuf = Buffer.from(signature);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return null;
     }
-    // Backward compatibility for transitional sessions:
-    const payload = JSON.parse(Buffer.from(token, "base64url").toString("utf8"));
+    const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8"));
+    if (!payload || typeof payload !== "object") return null;
+    if (payload.exp && Date.now() > payload.exp) {
+      return null;
+    }
     return payload;
   } catch (err) {
     return null;
@@ -174,11 +177,11 @@ function getInitialData() {
           Polyphagia: "Yes",
         },
         classicalPred: 1,
-        classicalProb: 0.969,
+        classicalProb: 0.955,
         quantumPred: 1,
-        quantumProb: 0.940,
+        quantumProb: 0.812,
         consensusVerdict: "High Risk Confirmed (Dual Positive)",
-        riskScore: 0.955,
+        riskScore: 0.886,
         recommendedAction: "Urgent HbA1c blood draw + Endocrinologist referral",
       },
     ],
@@ -328,9 +331,10 @@ const db = {
   deleteScreeningRecord(id, userId = null) {
     const data = loadDb();
     const initialLength = data.screenings.length;
+    const ownerId = userId || null;
     data.screenings = data.screenings.filter((s) => {
       if (s.id !== id) return true;
-      if (userId && s.userId && s.userId !== userId) return true;
+      if ((s.userId || null) !== ownerId) return true;
       return false;
     });
     if (data.screenings.length !== initialLength) {

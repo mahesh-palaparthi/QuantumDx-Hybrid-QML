@@ -443,6 +443,7 @@ export default function ClarityResultsView({
             diabetesData={diabetesData}
             heartData={heartData}
             cancerFeatures={cancerFeatures}
+            malnutritionData={malnutritionData}
             activePatientRow={selectedCohortCase}
           />
         </div>
