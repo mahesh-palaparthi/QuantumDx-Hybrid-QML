@@ -5,7 +5,23 @@ export default function ClarityDashboard({
   screeningHistory = [],
   user,
 }) {
-  const userName = user?.name?.split(" ")[0] || "Alex";
+  const isSeeded = typeof latestScreening?.id === "string" && latestScreening.id.startsWith("scr-seed-");
+  const isLocalOnly = Boolean(latestScreening?._localOnly);
+  const fullName = user?.fullName || user?.name || "";
+  const userName = fullName ? fullName.split(" ")[0] : "Alex";
+  const displayActor = fullName ? userName : "Guest";
+  const actorLabel = isSeeded
+    ? `${displayActor} (sample)`
+    : isLocalOnly
+    ? `${displayActor} (local only)`
+    : displayActor;
+  const latestSubtitle = !latestScreening
+    ? "No screenings recorded yet"
+    : isSeeded
+    ? "Sample seeded screening · Not a real patient record"
+    : isLocalOnly
+    ? "Saved locally only · Sign in to sync to your account"
+    : "Real-time clinical screening record from active session";
 
   const pathways = [
     {
@@ -199,12 +215,12 @@ export default function ClarityDashboard({
               Your latest screening
             </h3>
             <p style={{ fontSize: "12px", color: "var(--c-text-muted)", margin: 0 }}>
-              {latestScreening ? "Real-time clinical screening record from active session" : "Illustrative sample · Not a real clinical result"}
+              {latestSubtitle}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => onSelectScreening(pathwayKey)}
+            onClick={() => onSelectScreening(latestScreening ? pathwayKey : "")}
             style={{
               background: "none",
               border: "none",
@@ -216,54 +232,80 @@ export default function ClarityDashboard({
               borderRadius: "6px",
             }}
           >
-            Open in Studio →
+            {latestScreening ? "Open in Studio →" : "Start Screening →"}
           </button>
         </div>
 
-        <div
-          className="clarity-num-card"
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            padding: "18px 24px",
-            cursor: "pointer",
-            transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
-          }}
-          onClick={() => onSelectScreening(pathwayKey)}
-          title={`Click to open ${diseaseDisplayName} in screening studio`}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-            <div className="clarity-pathway-icon">
-              {diseaseIcon}
+        {latestScreening ? (
+          <div
+            className="clarity-num-card"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              padding: "18px 24px",
+              cursor: "pointer",
+              transition: "all 0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+            }}
+            onClick={() => onSelectScreening(pathwayKey)}
+            title={`Click to open ${diseaseDisplayName} in screening studio`}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <div className="clarity-pathway-icon">
+                {diseaseIcon}
+              </div>
+              <div>
+                <div style={{ fontSize: "15px", fontWeight: 800, color: "var(--c-text-primary)" }}>
+                  {diseaseDisplayName}
+                </div>
+                <div style={{ fontSize: "12px", color: "var(--c-text-muted)", marginTop: 2 }}>
+                  {dateFormatted} · {actorLabel}
+                </div>
+                <span className={`clarity-badge-pill ${badgeClass}`} style={{ marginTop: 6 }}>
+                  {badgeLabel}
+                </span>
+              </div>
             </div>
-            <div>
-              <div style={{ fontSize: "15px", fontWeight: 800, color: "var(--c-text-primary)" }}>
-                {diseaseDisplayName}
+
+            <div style={{ textAlign: "right", display: "flex", alignItems: "center", gap: 16 }}>
+              <div>
+                <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--c-text-primary)" }}>
+                  Classical ML {cProbPct}% · QML {qProbPct}%
+                </div>
+                <div style={{ fontSize: "11px", color: "var(--c-text-muted)", marginTop: 2 }}>
+                  Dual model scores, not diagnosis
+                </div>
               </div>
-              <div style={{ fontSize: "12px", color: "var(--c-text-muted)", marginTop: 2 }}>
-                {dateFormatted} · {userName} (demo)
+              <div style={{ fontSize: "18px", color: "var(--c-navy)", fontWeight: 700 }}>
+                →
               </div>
-              <span className={`clarity-badge-pill ${badgeClass}`} style={{ marginTop: 6 }}>
-                {badgeLabel}
-              </span>
             </div>
           </div>
-
-          <div style={{ textAlign: "right", display: "flex", alignItems: "center", gap: 16 }}>
+        ) : (
+          <div
+            className="clarity-num-card"
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              padding: "18px 24px",
+              cursor: "pointer",
+            }}
+            onClick={() => onSelectScreening("")}
+          >
             <div>
-              <div style={{ fontSize: "14px", fontWeight: 800, color: "var(--c-text-primary)" }}>
-                Classical ML {cProbPct}% · QML {qProbPct}%
+              <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--c-text-primary)" }}>
+                Ready to run your first screening
               </div>
-              <div style={{ fontSize: "11px", color: "var(--c-text-muted)", marginTop: 2 }}>
-                Dual model scores, not diagnosis
+              <div style={{ fontSize: "12px", color: "var(--c-text-muted)", marginTop: 3 }}>
+                Select one of the 4 pathways above to generate real Classical and 4-Qubit Quantum scores.
               </div>
             </div>
             <div style={{ fontSize: "18px", color: "var(--c-navy)", fontWeight: 700 }}>
               →
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

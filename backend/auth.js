@@ -114,12 +114,40 @@ router.get("/me", requireAuth, (req, res) => {
   });
 });
 
+const DEMO_ROLE_EMAILS = {
+  doctor: "dr.sarah@quantumdx.ai",
+  researcher: "prof.alan@quantumdx.ai",
+  patient: "alex@quantumdx.ai",
+};
+
+// Parse optional Bearer token: allow anonymous access when header is omitted,
+// but reject malformed, unsigned, forged, or expired Bearer tokens with 401.
+function resolveOptionalUserId(req, res) {
+  const authHeader = req.headers.authorization;
+  if (authHeader === undefined) return { ok: true, userId: null };
+  if (!authHeader.startsWith("Bearer ")) {
+    res.status(401).json({ status: "error", message: "Invalid authorization header format" });
+    return { ok: false, userId: null };
+  }
+  const token = authHeader.slice(7).trim();
+  const payload = db.verifyToken(token);
+  if (!payload || !payload.userId) {
+    res.status(401).json({ status: "error", message: "Invalid or expired token" });
+    return { ok: false, userId: null };
+  }
+  return { ok: true, userId: payload.userId };
+}
+
 // 4. DEMO QUICK LOGIN (1-Click for Viva Evaluation)
 router.get("/demo/:role", (req, res) => {
   const role = req.params.role.toLowerCase();
-  let email = "dr.sarah@quantumdx.ai";
-  if (role === "researcher") email = "prof.alan@quantumdx.ai";
-  if (role === "patient") email = "alex@quantumdx.ai";
+  if (!Object.hasOwn(DEMO_ROLE_EMAILS, role)) {
+    return res.status(400).json({
+      status: "error",
+      message: `Invalid demo role '${role}'. Allowed roles: ${Object.keys(DEMO_ROLE_EMAILS).join(", ")}.`,
+    });
+  }
+  const email = DEMO_ROLE_EMAILS[role];
 
   const user = db.findUserByEmail(email);
   if (!user) {
@@ -138,16 +166,12 @@ router.get("/demo/:role", (req, res) => {
 // 5. SAVE SCREENING RECORD
 router.post("/screenings", (req, res) => {
   try {
-    let userId = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const payload = db.verifyToken(authHeader.split(" ")[1]);
-      if (payload) userId = payload.userId;
-    }
+    const auth = resolveOptionalUserId(req, res);
+    if (!auth.ok) return;
 
     const record = db.saveScreeningRecord({
-      userId,
       ...req.body,
+      userId: auth.userId,
     });
 
     res.status(201).json({
@@ -164,14 +188,10 @@ router.post("/screenings", (req, res) => {
 // 6. GET SCREENING HISTORY
 router.get("/screenings", (req, res) => {
   try {
-    let userId = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const payload = db.verifyToken(authHeader.split(" ")[1]);
-      if (payload) userId = payload.userId;
-    }
+    const auth = resolveOptionalUserId(req, res);
+    if (!auth.ok) return;
 
-    const history = db.getScreeningHistory(userId);
+    const history = db.getScreeningHistory(auth.userId);
     res.json({
       status: "success",
       count: history.length,
@@ -186,14 +206,10 @@ router.get("/screenings", (req, res) => {
 // 7. CLEAR ALL SCREENING HISTORY
 router.delete("/screenings", (req, res) => {
   try {
-    let userId = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const payload = db.verifyToken(authHeader.split(" ")[1]);
-      if (payload) userId = payload.userId;
-    }
+    const auth = resolveOptionalUserId(req, res);
+    if (!auth.ok) return;
 
-    db.clearScreeningHistory(userId);
+    db.clearScreeningHistory(auth.userId);
     res.json({
       status: "success",
       message: "Screening history cleared successfully",
@@ -207,15 +223,11 @@ router.delete("/screenings", (req, res) => {
 // 8. DELETE INDIVIDUAL SCREENING RECORD BY ID
 router.delete("/screenings/:id", (req, res) => {
   try {
-    let userId = null;
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      const payload = db.verifyToken(authHeader.split(" ")[1]);
-      if (payload) userId = payload.userId;
-    }
+    const auth = resolveOptionalUserId(req, res);
+    if (!auth.ok) return;
 
     const { id } = req.params;
-    const deleted = db.deleteScreeningRecord(id, userId);
+    const deleted = db.deleteScreeningRecord(id, auth.userId);
     if (!deleted) {
       return res.status(404).json({
         status: "error",

@@ -184,7 +184,7 @@ class QuantumBreastCancerPredictor:
         raw_proba = self.model.predict_proba(processed)[0]
         proba_arr = np.atleast_1d(raw_proba)
         raw_p = float(proba_arr[-1]) if proba_arr.size > 1 else float(proba_arr[0])
-        probability = float(np.clip(raw_p, 0.02, 0.96))
+        probability = float(np.clip(raw_p, 0.05, 0.84))
 
         return {
             "prediction": prediction,
